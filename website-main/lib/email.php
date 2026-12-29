@@ -26,6 +26,10 @@ function bizcore_app_url(string $path = ''): string
 
 function bizcore_resend_configuration_warning(): ?string
 {
+    $enabled = strtolower(trim((string) (getenv('RESEND_ENABLED') ?: '')));
+    if (in_array($enabled, ['0', 'false', 'no', 'off'], true)) {
+        return 'Transactional email is disabled by RESEND_ENABLED=false.';
+    }
     $sender = trim((string) (getenv('BIZCORE_RESEND_FROM') ?: getenv('BIZCORE_MAIL_FROM') ?: ''));
     if (!(getenv('RESEND_API_KEY') ?: '') || $sender === '') {
         return 'Transactional email is not configured. Set RESEND_API_KEY and BIZCORE_RESEND_FROM in the private server environment.';

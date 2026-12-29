@@ -5,8 +5,60 @@ declare(strict_types=1);
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/authorization.php';
 
+function bizcore_load_environment(): void
+{
+    static $loaded = false;
+    if ($loaded) {
+        return;
+    }
+    $loaded = true;
+
+    $envFile = dirname(__DIR__) . '/.env';
+    if (!is_readable($envFile)) {
+        return;
+    }
+
+    $lines = file($envFile, FILE_IGNORE_NEW_LINES);
+    if ($lines === false) {
+        return;
+    }
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#') || !str_contains($line, '=')) {
+            continue;
+        }
+        if (preg_match('/^export\s+/', $line) === 1) {
+            $line = preg_replace('/^export\s+/', '', $line) ?? $line;
+        }
+        [$key, $value] = array_pad(explode('=', $line, 2), 2, '');
+        $key = trim($key);
+        if ($key === '' || !preg_match('/^[A-Z_][A-Z0-9_]*$/', $key)) {
+            continue;
+        }
+
+        $value = trim($value);
+        if (strlen($value) >= 2 && (($value[0] === '"' && str_ends_with($value, '"'))
+            || ($value[0] === "'" && str_ends_with($value, "'")))) {
+            $quote = $value[0];
+            $value = substr($value, 1, -1);
+            if ($quote === '"') {
+                $value = stripcslashes($value);
+            }
+        } elseif (str_contains($value, ' #')) {
+            $value = trim(preg_split('/\s+#/', $value, 2)[0]);
+        }
+
+        if (getenv($key) === false) {
+            putenv($key . '=' . $value);
+            $_ENV[$key] = $value;
+            $_SERVER[$key] = $value;
+        }
+    }
+}
+
 function bizcore_start_session(): void
 {
+    bizcore_load_environment();
     if (session_status() === PHP_SESSION_NONE) {
         session_set_cookie_params([
             'lifetime' => 0,
@@ -39,6 +91,7 @@ function bizcore_admin_config_value(string $key): ?string
         throw new InvalidArgumentException('Unsupported admin configuration key.');
     }
 
+    bizcore_load_environment();
     $value = getenv($key);
     if ($value !== false) {
         return $value;
