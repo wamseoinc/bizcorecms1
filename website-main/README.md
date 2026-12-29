@@ -210,7 +210,7 @@ Registration should collect:
 - Password confirmation.
 - Acceptance of terms and privacy policy.
 
-Require email verification.
+Allow users to sign in immediately after registration without email verification.
 
 ### Unique username generation
 
@@ -233,7 +233,7 @@ Requirements:
 
 Do not use the user's email address as their public username.
 
-Users can sign in with either their email address or their case-sensitive username. The configured administrator can sign in through the same login form using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the server environment or the project-root `.env` file. Keep `.env` private and do not commit it. Administrator credentials are checked separately from member accounts and do not require email verification.
+Users can sign in with either their email address or their case-sensitive username. The configured administrator can sign in through the same login form using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the server environment or the project-root `.env` file. Keep `.env` private and do not commit it. Administrator credentials are checked separately from member accounts.
 
 After the first verified sign-in, members complete a 10-step onboarding flow before opening the dashboard. It collects the account/company name, optional company address and phone, company email, optional website and social links, personal name and email, mobile phone, and an optional profile image. Company and personal email default to the login email, with an option to use a different address. The member's generated username is shown as their BIZCORE ID. Uploaded profile images are limited to JPEG, PNG, or WebP and stored outside the public web root.
 
@@ -1564,7 +1564,7 @@ The final result should be a professional, fully functional, secure, scalable Sa
 
 The current dashboard is still a visual preview with sample workspace data.
 The repository now also includes a PHP account foundation with SQLite/MySQL
-schema, registration, email verification, login, password reset, onboarding,
+schema, registration, login, password reset, onboarding,
 and an environment-configured administrator overview. File storage, calendar,
 AI, and payment integrations are not connected in this foundation.
 
@@ -1632,10 +1632,9 @@ node tests/spreadsheet-formulas.js
 php -S 127.0.0.1:8000
 ```
 
-Open `http://127.0.0.1:8000/`. Registration requires email verification before
-sign-in and onboarding. For local email-link testing without Resend, the
-verification URL is recorded under `data/`; delivery is reported as
-unconfigured and is never represented as successful.
+Open `http://127.0.0.1:8000/`. Registration allows immediate sign-in and
+onboarding without sending a verification email. Resend remains available for
+password resets and other transactional messages.
 
 ## Environment variables
 

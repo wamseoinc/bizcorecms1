@@ -19,7 +19,6 @@ $errors = [];
 $message = '';
 $invitationPreview = null;
 $emailConfigurationWarning = bizcore_resend_configuration_warning();
-$devVerificationUrl = '';
 $devResetUrl = '';
 $onboardingSteps = [
     ['title' => 'Company name', 'description' => 'Choose the name for your BIZCORE account.', 'optional' => false],
@@ -197,19 +196,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$errors) {
                 try {
-                    $registration = bizcore_register_user($firstName, $lastName, $email, $password);
-                    $sent = bizcore_send_verification_email(
-                        strtolower(trim($email)),
-                        $firstName,
-                        $registration['token']
-                    );
-                    $devVerificationUrl = getenv('APP_ENV') !== 'production'
-                        ? bizcore_verification_url($registration['token'])
-                        : '';
-                    $message = $sent
-                        ? 'Account created. Check your email for a verification link.'
-                        : 'Account created, but the verification email could not be sent. Please try resending it.';
-                    $action = 'verify';
+                    bizcore_register_user($firstName, $lastName, $email, $password);
+                    $message = 'Account created. You can now sign in.';
+                    $action = 'login';
                 } catch (Throwable $exception) {
                     error_log('BIZCORE registration failed: ' . $exception->getMessage());
                     $errors[] = 'We could not create the account. Please try again.';
@@ -234,53 +223,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (RuntimeException $exception) {
                 $errors[] = $exception->getMessage();
             }
-        } elseif ($postAction === 'resend-verification') {
-            $email = strtolower(trim((string) ($_POST['email'] ?? '')));
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $errors[] = 'Enter a valid email address.';
-            } else {
-                $database = bizcore_database();
-                $statement = $database->prepare('SELECT * FROM users WHERE email = ?');
-                $statement->execute([$email]);
-                $user = $statement->fetch();
-                if ($user && empty($user['email_verified_at'])) {
-                    $token = bin2hex(random_bytes(32));
-                    $now = gmdate('Y-m-d H:i:s');
-                    $database->beginTransaction();
-                    try {
-                        $database->prepare(
-                            'UPDATE email_verification_tokens SET used_at = ?
-                             WHERE user_id = ? AND used_at IS NULL'
-                        )->execute([$now, $user['id']]);
-                        $database->prepare(
-                            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at, created_at)
-                             VALUES (?, ?, ?, ?)'
-                        )->execute([
-                            $user['id'],
-                            hash('sha256', $token),
-                            gmdate('Y-m-d H:i:s', time() + 86400),
-                            $now,
-                        ]);
-                        $database->commit();
-                    } catch (Throwable $exception) {
-                        if ($database->inTransaction()) {
-                            $database->rollBack();
-                        }
-                        throw $exception;
-                    }
-
-                    $sent = bizcore_send_verification_email($email, $user['first_name'], $token);
-                    $devVerificationUrl = getenv('APP_ENV') !== 'production'
-                        ? bizcore_verification_url($token)
-                        : '';
-                    $message = $sent
-                        ? 'If that account needs verification, a new email has been sent.'
-                        : 'If that account needs verification, try again later or contact support.';
-                } else {
-                    $message = 'If that account needs verification, a new email has been sent.';
-                }
-            }
-            $action = 'verify';
         } elseif ($postAction === 'forgot-password') {
             $email = strtolower(trim((string) ($_POST['email'] ?? '')));
             $database = bizcore_database();
@@ -735,7 +677,7 @@ if ($action === 'verify-email' && isset($_GET['token'])) {
                 <?php if ($message): ?>
                     <div class="auth-alert auth-alert-success" role="status"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
-                <?php if ($emailConfigurationWarning && in_array($action, ['register', 'verify', 'forgot-password', 'accept-invitation'], true)): ?>
+                <?php if ($emailConfigurationWarning && in_array($action, ['forgot-password', 'accept-invitation'], true)): ?>
                     <div class="auth-alert auth-alert-warning" role="status"><?= htmlspecialchars($emailConfigurationWarning, ENT_QUOTES, 'UTF-8') ?></div>
                 <?php endif; ?>
 
@@ -822,16 +764,6 @@ if ($action === 'verify-email' && isset($_GET['token'])) {
                         <label class="auth-checkbox"><input type="checkbox" name="terms" <?= isset($_POST['terms']) ? 'checked' : '' ?> required><span>I accept the <a href="?page=terms">Terms of Service</a> and <a href="?page=privacy">Privacy Policy</a>.</span></label>
                         <button class="auth-submit" type="submit">Create account</button>
                     </form>
-                <?php elseif ($action === 'verify'): ?>
-                    <form method="post" class="auth-form">
-                        <input type="hidden" name="action" value="resend-verification">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(bizcore_csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                        <label>Email address<input type="email" name="email" value="<?= htmlspecialchars((string) ($_POST['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" autocomplete="email" required></label>
-                        <button class="auth-submit" type="submit">Resend verification email</button>
-                    </form>
-                    <?php if ($devVerificationUrl && getenv('APP_ENV') !== 'production'): ?>
-                        <div class="auth-dev-link"><strong>Development verification link:</strong><a href="<?= htmlspecialchars($devVerificationUrl, ENT_QUOTES, 'UTF-8') ?>">Verify this account</a></div>
-                    <?php endif; ?>
                 <?php elseif ($action === 'forgot-password'): ?>
                     <form method="post" class="auth-form">
                         <input type="hidden" name="action" value="forgot-password">
@@ -860,7 +792,6 @@ if ($action === 'verify-email' && isset($_GET['token'])) {
                         <button class="auth-submit" type="submit">Sign in</button>
                     </form>
                     <p class="auth-switch"><a href="?action=forgot-password">Forgot your password?</a></p>
-                    <p class="auth-switch">Need an email verification link? <a href="?action=verify">Resend it</a></p>
                     <p class="auth-switch">New to BIZCORE? <a href="?action=register">Create an account</a></p>
                 <?php endif; ?>
             </div>

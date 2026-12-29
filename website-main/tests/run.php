@@ -145,27 +145,18 @@ $assert(
     preg_match('/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{10}$/', $first['username']) === 1,
     'Generated usernames must contain upper, lower, and numeric characters.'
 );
-putenv('BIZCORE_APP_URL=https://bizcore.example.test');
-$assert(
-    bizcore_verification_url('verification-token') === 'https://bizcore.example.test/account.php?action=verify-email&token=verification-token',
-    'Signup verification emails must link to the account verification action.'
-);
-
 $userStatement = $database->prepare('SELECT * FROM users WHERE id = ?');
 $userStatement->execute([$first['id']]);
 $firstUser = $userStatement->fetch();
-$assert($firstUser !== false && empty($firstUser['email_verified_at']), 'New registrations must require email verification.');
-
-$expectRuntimeMessage(
-    static fn() => bizcore_login('alex@example.test', 'correct-horse-1'),
-    'verify your email'
-);
-$assert(bizcore_verify_email($first['token']), 'A valid verification token should verify the account.');
-$assert(!bizcore_verify_email($first['token']), 'A verification token can only be used once.');
+$assert($firstUser !== false && !empty($firstUser['email_verified_at']), 'New registrations must be immediately active without email verification.');
 $signedIn = bizcore_login('alex@example.test', 'correct-horse-1');
-$assert((int) $signedIn['id'] === (int) $first['id'], 'A verified user should sign in by email.');
+$assert((int) $signedIn['id'] === (int) $first['id'], 'A newly registered user should sign in without email verification.');
 $signedInByUsername = bizcore_login($first['username'], 'correct-horse-1');
-$assert((int) $signedInByUsername['id'] === (int) $first['id'], 'A verified user should sign in by username.');
+$assert((int) $signedInByUsername['id'] === (int) $first['id'], 'A newly registered user should sign in by username.');
+$database->prepare('UPDATE users SET email_verified_at = NULL WHERE id = ?')->execute([$second['id']]);
+$legacySignedIn = bizcore_login('taylor@example.test', 'correct-horse-2');
+$assert((int) $legacySignedIn['id'] === (int) $second['id'], 'Existing accounts awaiting verification must be allowed to sign in.');
+$signedIn = bizcore_login('alex@example.test', 'correct-horse-1');
 
 $workspaceId = (int) $signedIn['active_workspace_id'];
 $onboardingValues = [

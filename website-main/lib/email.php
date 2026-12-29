@@ -24,11 +24,6 @@ function bizcore_app_url(string $path = ''): string
     return $scheme . '://' . $host . $base . '/' . ltrim($path, '/');
 }
 
-function bizcore_verification_url(string $token): string
-{
-    return bizcore_app_url('account.php?action=verify-email&token=' . urlencode($token));
-}
-
 function bizcore_resend_configuration_warning(): ?string
 {
     $enabled = strtolower(trim((string) (getenv('RESEND_ENABLED') ?: '')));
@@ -70,12 +65,6 @@ function bizcore_email_template(string $template, array $data): array
         case 'welcome':
             $title = 'Welcome to BIZCORE';
             $body = 'Hi ' . $escape((string) ($data['first_name'] ?? 'there')) . ', your BIZCORE workspace is ready.';
-            break;
-        case 'verification':
-            $title = 'Verify your BIZCORE email address';
-            $body = 'Hi ' . $escape((string) ($data['first_name'] ?? 'there')) . ', use the secure link below to verify your account. The link expires in 24 hours.';
-            $url = (string) ($data['url'] ?? '');
-            $button = 'Verify email';
             break;
         case 'password_reset':
             $title = 'Reset your BIZCORE password';
@@ -164,28 +153,6 @@ function bizcore_send_email_template(string $template, string $email, array $dat
         return false;
     }
     return true;
-}
-
-function bizcore_send_verification_email(string $email, string $firstName, string $token): bool
-{
-    $verifyUrl = bizcore_verification_url($token);
-    $sent = bizcore_send_email_template('verification', $email, ['url' => $verifyUrl, 'first_name' => $firstName]);
-    if (!$sent && getenv('APP_ENV') !== 'production') {
-        $directory = dirname(__DIR__) . '/data';
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
-            error_log('BIZCORE could not create development email log directory.');
-            return false;
-        }
-        $logged = file_put_contents(
-            $directory . '/verification-mails.log',
-            '[' . gmdate('c') . '] ' . strtolower(trim($email)) . ' ' . $verifyUrl . PHP_EOL,
-            FILE_APPEND | LOCK_EX
-        );
-        if ($logged === false) {
-            error_log('BIZCORE could not write the development verification email log.');
-        }
-    }
-    return $sent;
 }
 
 function bizcore_send_password_reset_email(string $email, string $token): bool

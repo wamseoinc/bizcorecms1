@@ -221,7 +221,6 @@ function bizcore_register_user(string $firstName, string $lastName, string $emai
     }
 
     $now = gmdate('Y-m-d H:i:s');
-    $token = bin2hex(random_bytes(32));
     $database->beginTransaction();
     $userId = 0;
     try {
@@ -232,7 +231,7 @@ function bizcore_register_user(string $firstName, string $lastName, string $emai
                     'INSERT INTO users
                         (first_name, last_name, email, username, password_hash, terms_accepted_at, primary_role,
                          email_verified_at, created_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, "free", NULL, ?, ?)'
+                     VALUES (?, ?, ?, ?, ?, ?, "free", ?, ?, ?)'
                 );
                 $statement->execute([
                     $firstName,
@@ -240,6 +239,7 @@ function bizcore_register_user(string $firstName, string $lastName, string $emai
                     $normalizedEmail,
                     $username,
                     password_hash($password, PASSWORD_DEFAULT),
+                    $now,
                     $now,
                     $now,
                     $now,
@@ -324,16 +324,6 @@ function bizcore_register_user(string $firstName, string $lastName, string $emai
         );
         $driveStatement->execute([$userId, $workspaceId, $username, $driveName, $now, $userId]);
 
-        $database->prepare(
-            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at, created_at)
-             VALUES (?, ?, ?, ?)'
-        )->execute([
-            $userId,
-            hash('sha256', $token),
-            gmdate('Y-m-d H:i:s', time() + 86400),
-            $now,
-        ]);
-
         $database->commit();
     } catch (Throwable $exception) {
         if ($database->inTransaction()) {
@@ -345,7 +335,6 @@ function bizcore_register_user(string $firstName, string $lastName, string $emai
     return [
         'id' => $userId,
         'username' => $username,
-        'token' => $token,
     ];
 }
 
@@ -437,12 +426,6 @@ function bizcore_login(string $identifier, string $password): array
             'INSERT INTO login_attempts (identifier_hash, address_hash, successful, created_at) VALUES (?, ?, 0, ?)'
         )->execute([$identifierHash, $addressHash, $now]);
         throw new RuntimeException('The username/email or password is incorrect.');
-    }
-    if (empty($user['email_verified_at'])) {
-        $database->prepare(
-            'INSERT INTO login_attempts (identifier_hash, address_hash, successful, created_at) VALUES (?, ?, 0, ?)'
-        )->execute([$identifierHash, $addressHash, $now]);
-        throw new RuntimeException('Please verify your email address before signing in.');
     }
     $database->prepare(
         'INSERT INTO login_attempts (identifier_hash, address_hash, successful, created_at) VALUES (?, ?, 1, ?)'
