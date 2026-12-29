@@ -204,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $registration['token']
                     );
                     $devVerificationUrl = getenv('APP_ENV') !== 'production'
-                        ? bizcore_app_url('account.php?action=verify-email&token=' . urlencode($registration['token']))
+                        ? bizcore_verification_url($registration['token'])
                         : '';
                     $message = $sent
                         ? 'Account created. Check your email for a verification link.'
@@ -271,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $sent = bizcore_send_verification_email($email, $user['first_name'], $token);
                     $devVerificationUrl = getenv('APP_ENV') !== 'production'
-                        ? bizcore_app_url('account.php?action=verify-email&token=' . urlencode($token))
+                        ? bizcore_verification_url($token)
                         : '';
                     $message = $sent
                         ? 'If that account needs verification, a new email has been sent.'

@@ -145,6 +145,11 @@ $assert(
     preg_match('/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{10}$/', $first['username']) === 1,
     'Generated usernames must contain upper, lower, and numeric characters.'
 );
+putenv('BIZCORE_APP_URL=https://bizcore.example.test');
+$assert(
+    bizcore_verification_url('verification-token') === 'https://bizcore.example.test/account.php?action=verify-email&token=verification-token',
+    'Signup verification emails must link to the account verification action.'
+);
 
 $userStatement = $database->prepare('SELECT * FROM users WHERE id = ?');
 $userStatement->execute([$first['id']]);

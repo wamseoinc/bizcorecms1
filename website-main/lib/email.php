@@ -24,6 +24,11 @@ function bizcore_app_url(string $path = ''): string
     return $scheme . '://' . $host . $base . '/' . ltrim($path, '/');
 }
 
+function bizcore_verification_url(string $token): string
+{
+    return bizcore_app_url('account.php?action=verify-email&token=' . urlencode($token));
+}
+
 function bizcore_resend_configuration_warning(): ?string
 {
     $enabled = strtolower(trim((string) (getenv('RESEND_ENABLED') ?: '')));
@@ -163,7 +168,7 @@ function bizcore_send_email_template(string $template, string $email, array $dat
 
 function bizcore_send_verification_email(string $email, string $firstName, string $token): bool
 {
-    $verifyUrl = bizcore_app_url('?action=verify-email&token=' . urlencode($token));
+    $verifyUrl = bizcore_verification_url($token);
     $sent = bizcore_send_email_template('verification', $email, ['url' => $verifyUrl, 'first_name' => $firstName]);
     if (!$sent && getenv('APP_ENV') !== 'production') {
         $directory = dirname(__DIR__) . '/data';
