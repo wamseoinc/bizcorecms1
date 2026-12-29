@@ -1,0 +1,11 @@
+
+.env
+.env.*
+!.env.example
+.env
+.env
+.env
+data/*.log
+private/*
+!private/.htaccess
+/vendor/
